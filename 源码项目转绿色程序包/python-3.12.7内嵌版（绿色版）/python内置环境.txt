@@ -1,0 +1,183 @@
+给程序项目把它的要用的Python 环境和模块包内置进去教程
+
+
+一、步骤
+1. 下载「嵌入式 Python」（绿色版 Python）
+官网下载：https://www.python.org/downloads/windows/找到：Windows embeddable package (64-bit)下载对应版本（比如 3.10、3.11）
+解压后得到一个文件夹，比如叫 python-3.11.9-embed-amd64把它重命名为 python，放在你的项目根目录。
+
+
+
+二、安装get-pip.py（get-pip.py 是 Python官方提供的Python 脚本文件，核心作用是在没有预装 pip的环境中，快速安装 / 升级 pip）
+进入python嵌入版的文件夹内，右键打开PowerShell
+
+1.安装get命令：curl https://bootstrap.pypa.io/get-pip.py -o get-pip.py
+
+2.安装pip模块
+(1). 运行脚本安装 pip命令：.\python.exe get-pip.py -i https://pypi.tuna.tsinghua.edu.cn/simple
+这会把 pip 安装到当前嵌入式 Python 环境里，不会影响操作系统之前安装的 Python。
+
+(2). 验证 pip 安装成功，执行命令：.\python.exe -m pip --version（可选，大概率没用）
+如果输出版本号（如 pip 24.0），说明安装成功。
+
+可能的问题：
+在 CMD 里 python\python.exe get-pip.py 可以直接运行的。
+如果python\python.exe在 PowerShell是直接无法运行的，原因：
+在 PowerShell 里直接写 python\python.exe 时，PowerShell 会把它当成模块名去加载，而不是当成可执行文件路径来执行，所以会报「无法加载模块 “python”」的错误。
+所以在 PowerShell 中，要执行当前目录下的可执行文件，必须加 .\ 前缀，因为在 PowerShell 里，它会优先解析为「模块导入」，所以必须用 .\ 告诉它「这是一个文件路径，不是模块名」。
+
+
+三、模块安装
+1. 让嵌入式 Python 能装库（关键）
+进入 python 文件夹，找到：python311._pth（版本号不同名字不同，所以在文件夹内搜索‘._pth’就能找到）
+用记事本打开，取消注释这一行：
+
+plaintext
+# import site
+↓
+import site
+↓
+保存。
+
+为什么要改 python._pth？
+嵌入式 Python 为了精简，默认关闭了 site 模块，而 pip 是通过 site 模块来加载 site-packages 里的库的。
+开启 import site 后，Python 才会去扫描 Lib\site-packages 目录，从而找到 pip 和你安装的其他库。
+
+2.pip 执行安装依赖库：
+(1)单模块安装：.\python.exe -m pip install 要安装的模块名（空格分隔，可同时安装多个） -i https://pypi.tuna.tsinghua.edu.cn/simple
+(2)如果有 requirements.txt，也可以用：.\python.exe -m pip install -r .\requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+.\requirements.txt要换成绝对地址最好如：C:\Users\用户名\Desktop\parse-video-py-0.0.1\requirements.txt
+
+
+四、项目调用嵌入式python启动
+🚀 嵌入式 Python + 项目虚拟环境配置方案
+项目需要虚拟环境，但用的是嵌入式版 Python（便携版，没有自带 venv 模块），所以需要手动配置环境来调用项目模块。
+
+方案一：直接用嵌入式 Python 作为项目环境（最简单，无需虚拟环境）
+
+嵌入式 Python 本身就是一个独立环境，我们可以直接把项目依赖装到它里面，然后运行项目：
+打开 PowerShell/CMD，进入项目根目录：
+1.安装项目依赖到嵌入式 Python，这一步会把所有项目需要的模块，直接安装到你的嵌入式 Python 里：.\python-3.12.7-embed-amd64\python.exe -m pip install -r requirements.txt
+                                                              										你嵌套版python的文件夹名字
+
+2.启动项目，定位嵌入式python启动并同时启动项目，即可使用。：.\python-3.12.7-embed-amd64\python.exe -m uvicorn main:app --reload
+                                                                                                       你的嵌套版python的文件夹名字                      -m后的是项目的启动程序（可改）
+
+3.编辑项目启动程序‘.bat’，里面的 Python路径为你的嵌入式python.exe的路径，后面实现双击一键启动，内容为：“.\python-3.12.7-embed-amd64\python.exe -m uvicorn main:app --reload”
+
+保存后，双击”启动文件.bat“就能启动项目了。
+✅ 优点：操作最简单，完全利用你现有的嵌入式 Python，不需要额外创建虚拟环境。❌ 缺点：所有依赖都装在这个嵌入式 Python 里，和其他项目共享环境，可能产生版本冲突。（单独放在一个项目就很完美，不会与其他项目有影响）
+
+
+
+方案二：为项目创建独立虚拟环境（推荐，更规范）
+因为嵌入式 Python 没有自带 venv，我们可以用 virtualenv 来创建虚拟环境：
+
+1.先给嵌入式 Python 安装 virtualenv：.\python-3.12.7-embed-amd64\python.exe -m pip install virtualenv
+						你的嵌套版python的文件夹名字
+
+2.在项目目录创建虚拟环境（比如命名为 venv）：.\python-3.12.7-embed-amd64\python.exe -m virtualenv venv
+							      你的嵌套版python的文件夹名字
+执行后，项目里会多出一个 venv 文件夹，这就是你的独立虚拟环境。
+
+3.激活虚拟环境：.\venv\Scripts\activate
+激活后，命令行前面会出现 (venv) 标识，说明你现在在虚拟环境里。
+
+4.在虚拟环境中安装项目依赖：pip install -r requirements.txt
+
+5.启动项目：./python-3.12.7-embed-amd64/python -m uvicorn main:app --reload（要先启动虚拟环境）
+ 		你的嵌套版python的文件夹名字
+
+6.编辑项目启动程序‘.bat’，里面是虚拟环境和Python路径，后面实现双击一键启动
+内容为：
+.\venv\Scripts\activate
+.\python-3.12.7-embed-amd64\python.exe -m uvicorn main:app --reload
+你的嵌套版python的文件夹名字
+
+
+✅ 优点：环境完全隔离，不同项目依赖互不影响，符合 Python 开发最佳实践。❌ 缺点：步骤稍多，需要多执行几步激活和安装命令。
+
+💡 关键原理说明
+嵌入式 Python：是一个便携、独立的 Python 环境，所有模块都在 python-3.12.7-embed-amd64 目录下，不会污染系统 Python。
+模块调用：只要你用 .\python-3.12.7-embed-amd64\python.exe 来执行脚本，它就会自动去自己的 Lib\site-packages 目录找已安装的模块（比如 fastapi、uvicorn）。
+虚拟环境：本质是复制一份 Python 解释器和依赖目录，让不同项目的依赖完全隔离。嵌入式 Python 虽然没有自带 venv，但可以用 virtualenv 来实现同样效果。
+
+✅ 最终建议
+如果你只是临时用这个项目，选 方案一，最快最省事。
+如果你以后会开发多个 Python 项目，选 方案二，养成使用虚拟环境的好习惯。
+(方案一其实就已经足够使用了，因为嵌入式就是放在单独一个项目内的，不会与其他项目有关联)
+
+
+
+每个项目都可以写一个‘.bat’启动脚本程序（双击运行你的程序）
+以后只点这个 bat就能启动项目了
+五、最终目录结构
+你的软件文件夹/
+├─venv                 #虚拟环境文件夹（方案二才有）
+├─ python/             # 绿色Python
+├─ my_script.py        # 你的代码
+├─ 启动.bat            # 主启动
+├─ install_deps.bat   # 装依赖用
+└─ get-pip.py
+
+
+
+
+
+🔍 可能的问题原因：
+
+requirements.txt安装前面正常运行，突然爆红
+这是一个非常典型的兼容性冲突报错。你的 requirements.txt 里写的依赖版本（比如 httpcore 和 httptools）和你当前使用的 Python 3.14.3 版本不兼容，或者 pip 解析依赖树时陷入了死循环。
+
+🚀 极速解决方案
+Python 版本目前太新，很多第三方库（尤其是 httpcore、httptools 这类底层库）还没来得及适配，导致 pip 在解析依赖时直接崩溃。
+要做绿色软件，稳定性 > 版本号。建议回退到 Python 3.12（LTS 长期支持版，最稳）或 Python 3.10（兼容性极好）。
+
+🎯 推荐版本：Python 3.12.7
+为什么选它？
+生态最成熟：99% 的常用库（requests, flask, pyautogui）都已经完美适配 3.12。
+嵌入式包正常：官方提供稳定的嵌入式压缩包，不会像 3.14 那样出现解析报错。
+性能平衡：比 3.10 快，比 3.13/3.14 兼容。
+
+🔧 详细操作步骤
+第一步：下载嵌入式 Python 3.12
+访问官方下载页（找 3.12.7 版本）：👉 https://www.python.org/downloads/release/python-3127/向下翻，找到：Files -> 下载 Windows embeddable package (64-bit)
+解压后现在的环境和之前版本的一样，需要重新装一下 pip 和你的库：
+# 1. 下载 get-pip.py
+# 2. 安装 pip
+# 3. 安装你的依赖（现在会非常顺，不会爆红了）
+
+⚠️ 备选方案：如果 3.12 也出问题
+如果你的项目里有非常老的模块，可选 Python 3.10.11，这是公认的 “万能兼容版”，几乎不会出错。
+
+
+
+🔍 问题原因
+ Python 安装模块包时的PATH 环境变量警告，不是错误，只是提示你没有配置系统全局环境变量如：WARNING: The scripts pip.exe, pip3.12.exe and pip3.exe are installed in 'C:\Users\yl\Desktop\python-3.12.7内嵌版（绿色版）\python-3.12.7-embed-amd64\Scripts' which is not on PATH.
+Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.
+
+你用的是嵌入式版 Python（python-3.12.7-embed-amd64），它的 Scripts 目录（C:\Users\yl\Desktop\python-3.12.7-embed-amd64\Scripts）没有被添加到系统的 PATH 环境变量里。
+当你用 pip 安装工具包（比如 isort、virtualenv、pre-commit、black 等）时，这些包的可执行文件（.exe）会被放到 Scripts 目录下。系统找不到这个目录，就会弹出警告：
+"Consider adding this directory to PATH or... The script xxx.exe is installed in ... which is not on PATH."
+
+⚠️ 影响
+不会影响包的安装：包已经成功安装了（你看最后一行 Successfully installed ...）。
+会影响直接调用命令：如果你想在 PowerShell/CMD 里直接敲 isort、virtualenv、pre-commit 这些命令，系统会提示 “不是内部或外部命令”，因为找不到这些 .exe 文件。
+
+💡 补充说明
+嵌入式版 Python 本身设计就是轻量、便携的，默认不会自动配置 PATH，所以出现这个警告很正常。
+如果你只是用 Python 写脚本、导入包用，完全可以忽略这些警告，不影响代码运行。
+如果你需要频繁用这些命令行工具（比如 pre-commit、black），就建议把 Scripts 目录加到 PATH。
+要不要我给你一份一步步点击操作的图文版教程，照着做就能把 Scripts 目录加到 PATH？这样以后就不会再看到这些警告了。
+
+
+
+
+
+
+
+
+
+
+
+
