@@ -1,2 +1,2 @@
-# Project-Configuration-Environment
-给GitHub源码项目配置python环境变量的练习
+
+给GitHub源码项目配置python环境变量
